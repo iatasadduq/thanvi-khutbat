@@ -15,4 +15,8 @@ mkdir -p tanzil
 for t in uthmani simple; do
   curl -sSL -o tanzil/quran-$t.txt "https://tanzil.net/pub/download/index.php?marks=true&sajdah=true&rub=false&alef=false&tatweel=true&quranType=$t&outType=txt-2&agree=true"
 done
-ls -la . tanzil
+# Quran.com Indo-Pak text (api.quran.com; the second check in tools/verify_ayat.py)
+mkdir -p qurancom
+curl -sSL -o qurancom/indopak.json https://api.quran.com/api/v4/quran/verses/indopak
+curl -sSL -o qurancom/indopak_nastaleeq.json https://api.quran.com/api/v4/quran/verses/indopak_nastaleeq
+ls -la . tanzil qurancom

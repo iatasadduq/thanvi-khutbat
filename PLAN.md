@@ -313,10 +313,12 @@ Update the **Status** and **Next steps** sections at the end of every working se
     all page-notes, reports and decisions files converted).
     **Source (corrected record, 2026-11-27):** the ayat come from the fawazahmed0 quran-api Indo-Pak text on
     GitHub, not from Tanzil (tanzil.net was blocked by the network when the tool was built; this was not made
-    clear to the owner). Since 2026-11-27 every ayah is cross-checked against the Tanzil Uthmani text:
-    `python3 -I tools/verify_tanzil.py > reports/tanzil-check.md` (run it at the end of every volume). First run:
-    9,235 ayah marks, all the same words as Tanzil (13 differ only in hamza seat or Indo-Pak rasm spelling).
-    Limit: the comparison ignores alif and hamza, so a difference of an alif alone is not caught.
+    clear to the owner). Owner (2026-11-27): keep the Indo-Pak script. Every ayah is now cross-checked against two
+    independent texts: `python3 -I tools/verify_ayat.py > reports/ayat-check.md` (run it at the end of every
+    volume): Tanzil Uthmani (letters, alif and hamza ignored) and Quran.com Indo-Pak (letters with alif). First run,
+    9,235 ayah marks: no wording difference with either; the listed differences are hamza seats and spellings.
+    Three spellings for the owner: 20:71 وَّلَاُوصَلِّبَنَّكُمۡ (both Tanzil and Quran.com have no و), 20:94
+    يَبۡنَؤُمَّ and 4:142 خَادِعُهُمۡ (ours agree with Tanzil; Quran.com has an extra ا / و).
 11. **Every place where the book's ayah wording differs from the Qur'an must be flagged to the owner** with the
     3 closest ayat (`DIFFERS` in the report). Nothing is changed until the owner decides. Decisions go in
     `<vol dir>/quran-decisions.tsv` (`keep`, or reference + the Qur'an words to put in) and are applied by the tool.
