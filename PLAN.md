@@ -311,6 +311,12 @@ Update the **Status** and **Next steps** sections at the end of every working se
     are corrected automatically. Alif maqṣūra is written ى (عَلٰى, وَسَعٰى, هُدًى), not the reference file's dotted ي;
     an ordinary final yā keeps its two dots (فِيۡ, الَّذِيۡ). `tools/arabic.py` converts it (owner, 2026-11-27;
     all page-notes, reports and decisions files converted).
+    **Source (corrected record, 2026-11-27):** the ayat come from the fawazahmed0 quran-api Indo-Pak text on
+    GitHub, not from Tanzil (tanzil.net was blocked by the network when the tool was built; this was not made
+    clear to the owner). Since 2026-11-27 every ayah is cross-checked against the Tanzil Uthmani text:
+    `python3 -I tools/verify_tanzil.py > reports/tanzil-check.md` (run it at the end of every volume). First run:
+    9,235 ayah marks, all the same words as Tanzil (13 differ only in hamza seat or Indo-Pak rasm spelling).
+    Limit: the comparison ignores alif and hamza, so a difference of an alif alone is not caught.
 11. **Every place where the book's ayah wording differs from the Qur'an must be flagged to the owner** with the
     3 closest ayat (`DIFFERS` in the report). Nothing is changed until the owner decides. Decisions go in
     `<vol dir>/quran-decisions.tsv` (`keep`, or reference + the Qur'an words to put in) and are applied by the tool.

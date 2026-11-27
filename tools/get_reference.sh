@@ -10,4 +10,9 @@ done
 for b in bukhari muslim abudawud tirmidhi nasai ibnmajah malik nawawi qudsi; do
   curl -sSL -o ara-$b.json https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-$b.json
 done
-ls -la
+# Tanzil Qur'an text (tanzil.net; used by tools/verify_tanzil.py to check every ayah on the site)
+mkdir -p tanzil
+for t in uthmani simple; do
+  curl -sSL -o tanzil/quran-$t.txt "https://tanzil.net/pub/download/index.php?marks=true&sajdah=true&rub=false&alef=false&tatweel=true&quranType=$t&outType=txt-2&agree=true"
+done
+ls -la . tanzil
