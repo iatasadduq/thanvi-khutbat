@@ -31,17 +31,16 @@ def ratio(a, b):
 
 
 # ---------------------------------------------------------------- Qur'an
-# The Indo-Pak reference file writes every word-final yā as the dotted Arabic ي, which a font draws with two
-# dots (عَلٰي, وَسَعٰي, هُدًي). The Indo-Pak script and the books write it dotless: alif maqṣūra (after ٰ  َ  ً
-# with no vowel of its own) as ى, any other final yā as ی (فِیۡ, الَّذِیۡ). Owner, 2026-11-27.
+# The Indo-Pak reference file writes every word-final yā as the dotted Arabic ي, alif maqṣūra included
+# (عَلٰي, وَسَعٰي, هُدًي). Alif maqṣūra (after ٰ  َ  ً with no vowel of its own) is written ى; an ordinary
+# final yā keeps its two dots (فِيۡ, الَّذِيۡ). Owner, 2026-11-27.
 _MARK = '\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u200c-\u200f'
-_FINAL_YA = re.compile('ي(?=[' + _MARK + ']*(?:$|[^' + _MARK + 'ء-ي٠-ۿ]))')
 _MAQSURA = re.compile('(?<=[\u0670\u064E\u064B])ي(?=[\u06D6-\u06DC\u200c-\u200f]*(?:$|[^' + _MARK + 'ء-ي٠-ۿ]))')
 
 
 def indopak_ya(text):
-    """Word-final ي → ى (alif maqṣūra) or ی (yā), as the Indo-Pak script writes them."""
-    return _FINAL_YA.sub('ی', _MAQSURA.sub('ى', text))
+    """Word-final ي of alif maqṣūra → ى; an ordinary final yā stays ي."""
+    return _MAQSURA.sub('ى', text)
 
 
 class Quran:
