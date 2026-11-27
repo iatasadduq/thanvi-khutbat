@@ -308,7 +308,9 @@ Update the **Status** and **Next steps** sections at the end of every working se
 
 **Ayat (Qur'an) — owner's rule**
 10. Ayat on the site use the verified Qur'an text (Indo-Pak script, `reference/`). Spelling-level differences
-    are corrected automatically.
+    are corrected automatically. Word-final yā is written dotless as in the Indo-Pak script and the books: ى for
+    alif maqṣūra (عَلٰى, وَسَعٰى), ی otherwise (فِیۡ); the reference file's dotted ي is converted by
+    `tools/arabic.py` (owner, 2026-11-27; all page-notes, reports and decisions files converted).
 11. **Every place where the book's ayah wording differs from the Qur'an must be flagged to the owner** with the
     3 closest ayat (`DIFFERS` in the report). Nothing is changed until the owner decides. Decisions go in
     `<vol dir>/quran-decisions.tsv` (`keep`, or reference + the Qur'an words to put in) and are applied by the tool.

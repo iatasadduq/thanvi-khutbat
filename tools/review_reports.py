@@ -711,6 +711,14 @@ def parse_quran(path, volume, reports):
             corrected = original
         status = 'unreviewed'
         help_text = ''
+        if kind == 'QURAN':
+            help_text = ('Nothing to decide. The book\'s words are the same as the Qur\'an; under PLAN rule 10 the tool '
+                         'already writes them in the standard Indo-Pak Qur\'an spelling and marks, with the ayah-end sign between ayat. '
+                         'Only words whose letters differ are highlighted (usually none). Accept to tick it off; '
+                         'Reject records that you want something looked at again (tell Claude what).')
+        elif kind == 'CITE':
+            help_text = ('The book\'s surah or ayah number does not match the words. Accept: the number is corrected '
+                         'with an editor\'s note (PLAN rule 12). Reject: tell Claude what to do instead.')
         if kind in QURAN_DECISION_KINDS:
             from arabic import norm
             help_text = ('Accept: put the Qur\'an words in the lower (green-bordered) box in place of the book\'s words. '
@@ -981,16 +989,27 @@ const $=id=>document.getElementById(id);
 let allItems=[],items=[],position=0,dirty=false,busy=false,chosenRef=null;
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function tokens(s){return s.match(/\s+|[^\s]+/g)||[]}
+// Letter skeleton of an Arabic word, as tools/arabic.py norm(): no vowel or Qur'anic marks, folded letters,
+// no alif or hamza. Used for the Qur'an report so that a word written with other marks (ْ for ۡ, ى for ي)
+// is not shown as changed.
+const FOLD={'ك':'ک','ي':'ی','ى':'ی','ه':'ہ','ة':'ہ','ۃ':'ہ','ۂ':'ہ','ھ':'ہ','أ':'','إ':'','ٱ':'','آ':'','ا':'','ء':'','ؤ':'و','ئ':'ی','ۓ':'ے','ٰ':''};
+function skeleton(s){return s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640\u200c-\u200f"'“”‘’«»()\[\]{}،,.:؛!؟?\-۔﴿﴾۝]/g,'').replace(/./g,c=>c in FOLD?FOLD[c]:c)}
+let letterDiff=false;
 function diff(oldText,newText){
  const a=tokens(oldText),b=tokens(newText),m=a.length,n=b.length;
+ const key=letterDiff?(t=>/^\s+$/.test(t)?' ':skeleton(t)):(t=>t);
+ const ka=a.map(key),kb=b.map(key);
  const dp=Array.from({length:m+1},()=>new Uint32Array(n+1));
- for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+ for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)dp[i][j]=ka[i]===kb[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
  const ops=[];let i=0,j=0;
- while(i<m&&j<n){if(a[i]===b[j]){ops.push(['equal',a[i]]);i++;j++}else if(dp[i+1][j]>=dp[i][j+1]){ops.push(['delete',a[i++]])}else ops.push(['add',b[j++]])}
- while(i<m)ops.push(['delete',a[i++]]);while(j<n)ops.push(['add',b[j++]]);return ops;
+ while(i<m&&j<n){if(ka[i]===kb[j]){ops.push(['equal',a[i],b[j]]);i++;j++}else if(dp[i+1][j]>=dp[i][j+1]){ops.push(['delete',a[i++]])}else ops.push(['add',b[j++]])}
+ while(i<m)ops.push(['delete',a[i++]]);while(j<n)ops.push(['add',b[j++]]);
+ // a token with no letters (an added ۝, a dropped ۔) is not a change of wording
+ return ops.map(op=>letterDiff&&op[0]!=='equal'&&!skeleton(op[1]).trim()?['equal',op[1],op[1]]:op);
 }
 function diffHtml(oldText,newText,side){
- return diff(oldText,newText).filter(([kind])=>kind==='equal'||(side==='old'?kind==='delete':kind==='add')).map(([kind,text])=>{
+ return diff(oldText,newText).filter(([kind,text])=>kind==='equal'||(side==='old'?kind==='delete':kind==='add')).map(([kind,text,other])=>{
+  if(kind==='equal'&&side==='new'&&other!==undefined)text=other;
   const value=escapeHtml(text);return kind==='delete'?'<mark class="del">'+value+'</mark>':kind==='add'?'<mark class="add">'+value+'</mark>':value;
  }).join('');
 }
@@ -1026,7 +1045,7 @@ function render(){
  const item=items[position];
  $('itemtitle').textContent=item.category+' · '+item.page_label+' · '+REPORT_LABEL[item.report];
  $('badge').textContent=item.status;$('badge').className='badge '+item.status;
- chosenRef=item.ref||null;
+ chosenRef=item.ref||null;letterDiff=item.report==='quran';
  $('help').textContent=item.help||'';
  $('note').replaceChildren(...(item.note||'').split('\n').filter(Boolean).map(line=>{const d=document.createElement('div');d.dir='auto';d.textContent=line;return d}));
  $('details').hidden=!item.note&&!item.help&&!(item.alternatives||[]).length;
