@@ -13,10 +13,11 @@ ayah (or range). Anything else is listed for the owner.
 
 The Tanzil comparison ignores alif and hamza (the two scripts write them too differently). The second comparison,
 with Quran.com's Indo-Pak text, is in the same script, so it keeps alif: the quotation's letters (marks and pause
-signs dropped, ٰ counted as ا) must occur in the Quran.com text of that ayah.
+signs dropped, ٰ counted as ا) must occur in the Quran.com text of that ayah. Since 2026-12-06 the site's ayat ARE
+Quran.com's text (tools/refresh_ayat.py), with the owner's three words (tools/arabic.py OWNER_WORDS), so every
+quotation should be the same as Quran.com, and its Tanzil differences are the Indo-Pak spellings.
 """
 
-import json
 import os
 import re
 import sys
@@ -24,11 +25,10 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from arabic import norm  # noqa: E402
+from arabic import norm, load_qurancom as load_qurancom_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TANZIL = ROOT / 'reference' / 'tanzil' / 'quran-uthmani.txt'
-QURANCOM = ROOT / 'reference' / 'qurancom' / 'indopak.json'
 # letters for the Quran.com comparison: one form per letter, small alif counted as alif
 LETTERS = str.maketrans({'ٰ': 'ا', 'ٱ': 'ا', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٮ': 'ی', 'ئ': 'ی', 'ى': 'ی', 'ي': 'ی',
                          'ؤ': 'و', 'ك': 'ک', 'ڪ': 'ک', 'ۃ': 'ة', 'ہ': 'ه', 'ھ': 'ه', 'ۦ': '', 'ۥ': '', 'ء': '', 'ٴ': ''})
@@ -41,12 +41,7 @@ def letters(text):
 
 
 def load_qurancom():
-    if not QURANCOM.exists():
-        sys.exit('reference/qurancom/indopak.json is missing: run  bash tools/get_reference.sh')
-    verses = json.loads(QURANCOM.read_text(encoding='utf-8'))['verses']
-    if len(verses) != 6236:
-        sys.exit(f'Quran.com text has {len(verses)} ayat, expected 6236')
-    return {tuple(map(int, v['verse_key'].split(':'))): v['text_indopak'] for v in verses}
+    return {(su, ay): text for su, ay, text in load_qurancom_text()}
 
 
 def check_qurancom(qurancom, mark):

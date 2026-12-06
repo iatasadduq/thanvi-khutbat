@@ -1,18 +1,19 @@
 """Shared helpers for Arabic text: normalisation, the Qur'an reference text and the hadith corpus.
 
 Reference data lives in reference/ (not committed; fetch with tools/get_reference.sh):
-  ara-quranindopak.json  Qur'an, Indo-Pak script (the text put on the site)
+  qurancom/indopak.json  Qur'an, Indo-Pak script, from Quran.com (the text put on the site; owner, 2026-12-06)
+  ara-quransimple.json   Qur'an, simple script (only its word division is used)
   ara-<book>.json        hadith collections with harakat (used only for checking)
-Both come from the fawazahmed0 quran-api / hadith-api projects (public domain).
+The last two come from the fawazahmed0 quran-api / hadith-api projects (public domain).
 """
-import os, re, json, difflib
+import os, re, json, difflib, unicodedata
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF = os.path.join(ROOT, 'reference')
 
 # Letters folded to one form, so Urdu-typed Arabic (ی ہ ک) matches the Arabic reference (ي ه ك).
-FOLD = str.maketrans({'ك': 'ک', 'ي': 'ی', 'ى': 'ی', 'ه': 'ہ', 'ة': 'ہ', 'ۃ': 'ہ', 'ۂ': 'ہ', 'ھ': 'ہ',
+FOLD = str.maketrans({'ك': 'ک', 'ڪ': 'ک', 'ٮ': 'ی', 'ٴ': '', 'ي': 'ی', 'ى': 'ی', 'ه': 'ہ', 'ة': 'ہ', 'ۃ': 'ہ', 'ۂ': 'ہ', 'ھ': 'ہ',
                       'أ': 'ا', 'إ': 'ا', 'ٱ': 'ا', 'آ': 'ا', 'ؤ': 'و', 'ئ': 'ی', 'ۓ': 'ے', 'ٰ': 'ا'})
 # Harakat, Qur'anic marks, tatweel, punctuation, bidi marks.
 MARKS = re.compile(r'[ؐ-ًؚ-ٟۖ-ۭ࣓-ࣿـ‌-‏'
@@ -31,16 +32,67 @@ def ratio(a, b):
 
 
 # ---------------------------------------------------------------- Qur'an
-# The Indo-Pak reference file writes every word-final yā as the dotted Arabic ي, alif maqṣūra included
-# (عَلٰي, وَسَعٰي, هُدًي). Alif maqṣūra (after ٰ  َ  ً with no vowel of its own) is written ى; an ordinary
-# final yā keeps its two dots (فِيۡ, الَّذِيۡ). Owner, 2026-11-27.
-_MARK = '\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u200c-\u200f'
-_MAQSURA = re.compile('(?<=[\u0670\u064E\u064B])ي(?=[\u06D6-\u06DC\u200c-\u200f]*(?:$|[^' + _MARK + 'ء-ي٠-ۿ]))')
+# Every ayah on the site is Quran.com's Indo-Pak text (owner, 2026-12-06), with three words as the owner's
+# mushaf writes them. Quran.com draws some pause signs with private-use characters of its own font; they are
+# written with the Unicode signs, and its zero-width and bidi characters are dropped.
+QURANCOM = os.path.join(REF, 'qurancom', 'indopak.json')
+_PUA = {'\ue003': '\u0615', '\ue01a': '\u0617', '\ue01b': '\u08d5', '\ue01c': '\u08d7', '\ue01e': '\u08de',
+        '\ue01f': '\u08df', '\ue022': '\u08d6'}
+OWNER_WORDS = {(20, 71): ('وَّلَاُصَلِّبَـنَّكُمۡ', 'وَّلَاُوصَلِّبَـنَّكُمۡ'),     # owner's mushaf, 2026-12-06
+               (20, 94): ('يَابۡنَؤُمَّ', 'يَبۡنَؤُمَّ'),
+               (4, 142): ('خَادِعُوْهُمۡ', 'خَادِعُهُمۡ')}
 
 
-def indopak_ya(text):
-    """Word-final ي of alif maqṣūra → ى; an ordinary final yā stays ي."""
-    return _MAQSURA.sub('ى', text)
+def qurancom_clean(text):
+    text = re.sub('[\ue000-\uf8ff]', lambda m: _PUA.get(m.group(), ''), text)
+    text = re.sub('[\u200b-\u200f\ufeff]', '', text).replace('\u2002', ' ').replace('\ufe8e', 'ا')
+    text = text.translate(str.maketrans('ڪکیہ', 'ككيه'))                   # Urdu letter forms → Arabic
+    text = re.sub(r' +(?=[\u0610-\u061a\u06d6-\u06ed\u08d3-\u08ff]+(?: |$))', '', text)   # a pause sign to its word
+    # a word run on after a pause sign (اَلِيۡمٌۙۢبِمَا 2:10): a space before the next word
+    text = re.sub('([\u0615-\u0617\u06d6-\u06db\u08d5-\u08df][\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff]*)'
+                  '(?=[\u0621-\u064a\u0671-\u06d3])', r'\1 ', text)
+    text = re.sub(r' +(?=ـ)', '', text)                                     # اَوۡلِيٰٓ ـــُٔهُمُ 2:257
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+# words that Quran.com's text runs together or splits, as the Indo-Pak mushaf divides them
+# ayah: (letters before, letters after, whether a space goes between)
+_SPACING = {(6, 77): [('را', 'القمر', True)], (56, 23): [('اللءلوٴ', 'المکنون', True)],
+            (18, 110): [('یرجوا', 'لقاء', True)], (4, 140): [('جامع', 'المنفقین', True)],
+            (25, 58): [('خبیر', 'ا', False)], (4, 172): [('عباد', 'تہ', False)], (37, 52): [('اء', 'نک', False)],
+            (2, 172): [('یا', 'یہا', False)], (9, 23): [('یا', 'یہا', False)], (10, 23): [('یا', 'یہا', False)],
+            (4, 171): [('ا', 'لقیہا', False)], (49, 13): [('ا', 'تقیکم', False)], (31, 13): [('لا', 'بنہ', False)]}
+_LOOSE = {'ا': '[اٰ]', 'ک': '[كک]', 'ی': '[يیىٮ]', 'ہ': '[هہ]', 'ء': '[ءٴؤ]'}
+
+
+def _loose(letters):
+    """A regex for a word of these letters with any vowel marks and pause signs."""
+    mark = '[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff]*'
+    return mark.join(_LOOSE.get(c, re.escape(c)) for c in letters) + mark
+
+
+def load_qurancom():
+    """[(surah, ayah, text)] in order, cleaned, with the owner's three words."""
+    if not os.path.exists(QURANCOM):
+        raise SystemExit('reference/qurancom/indopak.json is missing: run  bash tools/get_reference.sh')
+    out = []
+    for v in json.load(open(QURANCOM, encoding='utf-8'))['verses']:
+        key = tuple(map(int, v['verse_key'].split(':')))
+        text = qurancom_clean(v['text_indopak'])
+        for a, b, space in _SPACING.get(key, ()):
+            text, n = re.subn(f'(?<!\\S)({_loose(a)}) ?({_loose(b)})(?!\\S)', r'\1 \2' if space else r'\1\2', text)
+            assert n == 1, (key, a, b, n)
+        if key in OWNER_WORDS:
+            old, new = OWNER_WORDS[key]
+            words = text.split()
+            hits = [i for i, w in enumerate(words) if norm(w) == norm(old)]
+            assert len(hits) == 1, (key, old)
+            words[hits[0]] = new + re.search('[\u0610-\u061a\u06d6-\u06dc\u08d3-\u08ff]*$', words[hits[0]]).group()
+            text = ' '.join(words)
+        out.append((*key, text))
+    if len(out) != 6236:
+        raise SystemExit(f'Quran.com text has {len(out)} ayat, expected 6236')
+    return out
 
 
 class Quran:
@@ -49,12 +101,13 @@ class Quran:
     K = 4
 
     def __init__(self):
-        data = json.load(open(os.path.join(REF, 'ara-quranindopak.json'), encoding='utf-8'))['quran']
+        data = load_qurancom()
         simple = json.load(open(os.path.join(REF, 'ara-quransimple.json'), encoding='utf-8'))['quran']
         self.words = []          # (surah, ayah, word as printed)
-        for v, sv in zip(data, simple):
-            for w in self._rejoin(v['text'].replace('\u200f', '').split(), sv['text'].split()):
-                self.words.append((v['chapter'], v['verse'], indopak_ya(w)))
+        for (su, ay, text), sv in zip(data, simple):
+            assert (su, ay) == (sv['chapter'], sv['verse'])
+            for w in self._rejoin(text.split(), sv['text'].split()):
+                self.words.append((su, ay, w))
         self.flat = []           # skeleton letters of the whole text
         self.where = []          # for each letter: (word index, index of the letter inside the printed word)
         for wi, (_, _, w) in enumerate(self.words):
@@ -68,16 +121,36 @@ class Quran:
 
     @staticmethod
     def _rejoin(toks, ref):
-        """The Indo-Pak file splits some words after an iqlab mark (اَنۭۡ بَتَتۡ for اَنۢبَتَتۡ); rejoin them
-        using the word division of the simple-script text. Stray mark-only tokens join the word before."""
-        out, j, i = [], 0, 0
+        """The Indo-Pak text splits a few words (وَ هُوَ, دَآ بَّةٍ, or after an iqlab mark) and runs a few together
+        (اَوۡكَصَيِّبٍ); mend them using the words of the simple-script text. Stray mark-only tokens join the word
+        before."""
+        key = lambda w: ''.join(c for c in w.replace('ٰ', '').replace('ٴ', 'ء').translate(FOLD)
+                                if unicodedata.category(c) == 'Lo')
+        known, sk = {key(w) for w in ref}, {norm(w) for w in ref}
+        word = lambda w: key(w) in known or len(norm(w)) > 2 and norm(w) in sk
+
+        def pieces(t):
+            """`t` cut into words of the ayah, or None."""
+            if key(t) in known: return [t]
+            for k in range(1, len(t)):
+                if '\u0621' <= t[k] <= '\u064a' and t[k] != 'ـ' and len(key(t[:k])) > 1 and key(t[:k]) in known:
+                    rest = pieces(t[k:])
+                    if rest: return [t[:k]] + rest
+            return None
+
+        split = []
+        for t in toks:                      # words run together (صَالِحًـاوَّلَايُشۡرِكۡ): cut into words
+            split += (pieces(t) if not word(t) else None) or [t]
+        toks = split
+        out, i = [], 0
         while i < len(toks):
             t = toks[i]
-            if not norm(t) and out:
+            if not key(t) and out:
                 out[-1] += t; i += 1; continue
-            if i + 1 < len(toks) and j < len(ref) and norm(t) != norm(ref[j]) and norm(t + toks[i + 1]) == norm(ref[j]):
+            while i + 1 < len(toks) and key(toks[i + 1]) and (key(t) == 'و' or (
+                    not word(t) and word(t + toks[i + 1]))):
                 t = t + toks[i + 1]; i += 1
-            out.append(t); i += 1; j += 1
+            out.append(t); i += 1
         return out
 
     def find(self, text):
@@ -179,12 +252,16 @@ class Quran:
         m = re.match(r'(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$', ref)
         a1, b1 = int(m.group(1)), int(m.group(2))
         a2 = int(m.group(3) or a1); b2 = int(m.group(4) or b1)
-        idx = [i for i, (wi, _) in enumerate(self.where) if (a1, b1) <= self.words[wi][:2] <= (a2, b2)]
-        return idx[0], idx[-1] + 1
+        if not hasattr(self, '_ayah_span'):
+            self._ayah_span = {}
+            for i, (wi, _) in enumerate(self.where):
+                k = self.words[wi][:2]
+                self._ayah_span[k] = (self._ayah_span.get(k, (i, i))[0], i + 1)
+        return self._ayah_span[(a1, b1)][0], self._ayah_span[(a2, b2)][1]
 
 
 # ---------------------------------------------------------------- surah names (as the books write them)
-_NAME_FOLD = str.maketrans({'ك': 'ک', 'ي': 'ی', 'ى': 'ی', 'ه': 'ہ', 'ة': 'ہ', 'ۃ': 'ہ', 'ۂ': 'ہ', 'أ': 'ا',
+_NAME_FOLD = str.maketrans({'ك': 'ک', 'ڪ': 'ک', 'ٮ': 'ی', 'ٴ': '', 'ي': 'ی', 'ى': 'ی', 'ه': 'ہ', 'ة': 'ہ', 'ۃ': 'ہ', 'ۂ': 'ہ', 'أ': 'ا',
                             'إ': 'ا', 'آ': 'ا', 'ٰ': ''})
 SURAHS = ('الفاتحة البقرة آل_عمران النساء المائدة الانعام الاعراف الانفال التوبة یونس ہود یوسف الرعد ابراہیم الحجر '
           'النحل بنی_اسرائیل الکہف مریم طہ الانبیاء الحج المؤمنون النور الفرقان الشعراء النمل القصص العنکبوت الروم '

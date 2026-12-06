@@ -135,8 +135,11 @@ Status at end of session 2 (2026-10-29):
 Owner's decision: (1) ayat are replaced by verified Qur'an text, (3) Arabic is read from sharper images,
 (2) ahadith are checked against the collections at the end of each volume, (4) readers can report mistakes.
 
-- **Reference texts:** `tools/get_reference.sh` downloads the Qur'an (Indo-Pak script) and nine hadith
-  collections into `reference/` (not committed). Source: public-domain fawazahmed0 quran-api / hadith-api.
+- **Reference texts:** `tools/get_reference.sh` downloads the Qur'an and nine hadith collections into `reference/`
+  (not committed). The ayat put on the site are Quran.com's Indo-Pak text (`reference/qurancom/indopak.json`,
+  owner 2026-12-06; cleaned and with the owner's three words in `tools/arabic.py`); Tanzil's text is a second check;
+  the hadith collections are the public-domain fawazahmed0 hadith-api. `tools/refresh_ayat.py --write` rewrites
+  every ayah mark from the reference text; `tools/verify_ayat.py` checks them.
 - **Markup in page-notes** (use it when transcribing from now on):
   - `﴿9:119|<ayah text>﴾` an ayah or part of one; the text comes from the reference mushaf.
   - `«…»` any other Arabic: hadith, dua, Arabic verse or saying.

@@ -922,7 +922,7 @@ class ReportStore:
             if not ref:
                 raise ValueError('No Qur\'an reference to replace this with; reject it or edit the report')
             if self.quran is None:
-                if not (ROOT / 'reference' / 'ara-quranindopak.json').exists():
+                if not (ROOT / 'reference' / 'qurancom' / 'indopak.json').exists():
                     raise ValueError(MISSING_REFERENCE)
                 self.quran = Quran()
             words = display_text(edited).replace('\n', ' ').strip()
@@ -1229,7 +1229,7 @@ if __name__ == '__main__':
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--reports-dir', type=Path, default=REPORTS, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if not (ROOT / 'reference' / 'ara-quranindopak.json').exists():
+    if not (ROOT / 'reference' / 'qurancom' / 'indopak.json').exists():
         print('Note: ' + MISSING_REFERENCE + '\nUntil then Qur\'an decisions cannot be saved and the hadith '
               'collection wording is not shown.\n', flush=True)
     store = ReportStore(args.reports_dir.resolve())

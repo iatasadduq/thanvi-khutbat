@@ -6,8 +6,9 @@ Update the **Status** and **Next steps** sections at the end of every working se
 
 ---
 
-## 1. Status (2026-11-20)
+## 1. Status (2026-12-06)
 
+- **Ayat (2026-12-06): every ayah on the site is now Quran.com's Indo-Pak text** with the owner's three words (rule 10). Volume 32 still not started.
 - **Owner (2026-11-15): finish Volume 31 but do not start Volume 32.**
 - **Report review tool (2026-11-20, from Anas Tasadduq's PR, fixed):** `python3 -I tools/review_reports.py` opens a local browser page (127.0.0.1 only) to accept or reject the entries of the corrections, Qur'an-check and hadith-check reports beside the scan. Decisions: corrections → inline `<!-- review: … -->` mark in the report (manual edits stored as changed lines only); Qur'an DIFFERS/DECIDED/KEPT → the volume's `quran-decisions.tsv` (then run `mark_arabic.py --write`); everything else → `reports/volNN-review.tsv`, so re-running the checks loses nothing. It never edits `page-notes/`: applying accepted edits and reverting rejected corrections stays a separate step (see the standing line under Next steps).
 - **Volume 31 (رحمت دو عالم) — done 2026-11-20, awaiting the owner's review. Stopped here as instructed; Volume 32 not started.** Details under §4 Next steps (Vol 31 entry).
@@ -307,18 +308,21 @@ Update the **Status** and **Next steps** sections at the end of every working se
    Vol 2 corrections so far: see `reports/vol02-corrections.md` (p40, p95, p150 applied).
 
 **Ayat (Qur'an) — owner's rule**
-10. Ayat on the site use the verified Qur'an text (Indo-Pak script, `reference/`). Spelling-level differences
-    are corrected automatically. Alif maqṣūra is written ى (عَلٰى, وَسَعٰى, هُدًى), not the reference file's dotted ي;
-    an ordinary final yā keeps its two dots (فِيۡ, الَّذِيۡ). `tools/arabic.py` converts it (owner, 2026-11-27;
-    all page-notes, reports and decisions files converted).
-    **Source (corrected record, 2026-11-27):** the ayat come from the fawazahmed0 quran-api Indo-Pak text on
-    GitHub, not from Tanzil (tanzil.net was blocked by the network when the tool was built; this was not made
-    clear to the owner). Owner (2026-11-27): keep the Indo-Pak script. Every ayah is now cross-checked against two
-    independent texts: `python3 -I tools/verify_ayat.py > reports/ayat-check.md` (run it at the end of every
-    volume): Tanzil Uthmani (letters, alif and hamza ignored) and Quran.com Indo-Pak (letters with alif). First run,
-    9,235 ayah marks: no wording difference with either; the listed differences are hamza seats and spellings.
-    Three spellings for the owner: 20:71 وَّلَاُوصَلِّبَنَّكُمۡ (both Tanzil and Quran.com have no و), 20:94
-    يَبۡنَؤُمَّ and 4:142 خَادِعُهُمۡ (ours agree with Tanzil; Quran.com has an extra ا / و).
+10. **Ayat on the site are Quran.com's Indo-Pak text (owner, 2026-12-06: "Use Quran.com for all Quranic
+    verses")**, `reference/qurancom/indopak.json`, loaded by `tools/arabic.py` for every tool (mark_arabic,
+    review tool). Spelling-level differences are corrected automatically. Exceptions, from the owner's own mushaf
+    (2026-12-06; `OWNER_WORDS` in `tools/arabic.py`): 20:71 وَّلَاُوصَلِّبَـنَّكُمۡ (with و), 20:94 يَبۡنَؤُمَّ (no ا),
+    4:142 خَادِعُهُمۡ (no و). Yā is written as Quran.com writes it: ى for alif maqṣūra and for the usual final yā
+    (فِىۡ, الَّذِىۡ), as in printed Indo-Pak mushafs (this replaces the 2026-11-27 dotted-ي rule for ayat; Urdu text
+    is unaffected). The text is cleaned only of Quran.com's font artefacts: its private-use pause signs are written
+    with the Unicode signs, zero-width/bidi characters dropped, Urdu letter forms ک ی ہ ڪ written ك ي ه, and a dozen
+    words it runs together or splits are divided as in the mushaf (`_SPACING`).
+    `python3 -I tools/refresh_ayat.py --write` rewrote all 9,235 ayah marks of Vols 1–31 from it (2026-12-06;
+    quotation start and end kept). Every ayah is cross-checked at the end of every volume:
+    `python3 -I tools/verify_ayat.py > reports/ayat-check.md` — Quran.com: all 9,235 the same; Tanzil Uthmani:
+    no wording difference (22 Indo-Pak spellings listed).
+    (History: until 2026-12-06 the ayat came from the fawazahmed0 quran-api Indo-Pak text, not Tanzil as first
+    planned; tanzil.net was blocked when the tool was built. Owner, 2026-11-27: keep the Indo-Pak script.)
 11. **Every place where the book's ayah wording differs from the Qur'an must be flagged to the owner** with the
     3 closest ayat (`DIFFERS` in the report). Nothing is changed until the owner decides. Decisions go in
     `<vol dir>/quran-decisions.tsv` (`keep`, or reference + the Qur'an words to put in) and are applied by the tool.
