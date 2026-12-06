@@ -661,8 +661,53 @@ def saved_decisions(volume):
     return out
 
 
+def hadith_entries(reports, volume):
+    """{(page, skeleton): (category, collection reference)} from the volume's hadith-check report."""
+    out = {}
+    path = report_path(reports, volume, 'hadith')
+    if not path.exists():
+        return out
+    category, last = '', None
+    for line in path.read_text(encoding='utf-8').splitlines():
+        heading = re.match(r'^##\s+(differs|loose|match|not found)\s*$', line)
+        if heading:
+            category = heading.group(1)
+            continue
+        match = HADITH_START.match(clean_review(line))
+        if match and category:
+            last = (int(match.group(1)), skeleton(match.group(2)))
+            out[last] = (category, '')
+            continue
+        nested = re.match(r'^\s+-\s*(.*)$', line)
+        if nested and last and not out[last][1]:
+            out[last] = (out[last][0], clean_review(nested.group(1).strip()))
+    return out
+
+
+def footnote_after(text_of_page, words):
+    """The book's footnote ([حاشیہ: …]) that follows the passage `words` on its page, or ''."""
+    lines = text_of_page.splitlines()
+    key = skeleton(words)[:40]
+    for k, line in enumerate(lines):
+        if key and key in skeleton(line):
+            for nxt in lines[k + 1:k + 3]:
+                note = re.match(r'^\[(?:حاشیہ|حاشیه)[^:]*:\s*(.*?)\]?$', nxt.strip())
+                if note:
+                    return note.group(1)
+            return ''
+    return ''
+
+
+HADITH_CHECK_WORDS = {'differs': 'found in the collections with some words different',
+                      'loose': 'found in the collections (close wording)',
+                      'match': 'found in the collections with the same wording',
+                      'not found': 'not found in the nine collections the tool searches'}
+
+
 def parse_quran(path, volume, reports):
     lines, _ = read_lines(path)
+    hadiths = None
+    volume_text = None
     reviews = saved_reviews(reports, volume, 'quran')
     decisions = saved_decisions(volume)
     items = []
@@ -753,11 +798,31 @@ def parse_quran(path, volume, reports):
             item['readonly'] = True
             item['note'] = ''            # the same words as the box below
             if kind == 'ARABIC':
-                item['category'] = 'Other Arabic (not an ayah)'
-                item['help'] = ('Nothing was corrected. The Qur\'an check found no ayah with these words, so they are '
-                                'kept exactly as printed and marked as other Arabic (hadith, dua, Arabic saying or '
-                                'verse): on the site they appear in «…», not as an ayah. Accept: agreed, it is not an '
-                                'ayah. Reject: it is an ayah after all (tell Claude which).')
+                if hadiths is None:
+                    hadiths = hadith_entries(reports, volume)
+                    volume_text = VolumeText(volume)
+                    volume_text.load()
+                hadith = hadiths.get((page, skeleton(original)))
+                footnote = footnote_after(volume_text.pages.get(page, ''), original)
+                facts, notes = [], []
+                if hadith:
+                    facts.append(f'Hadith check: {HADITH_CHECK_WORDS.get(hadith[0], hadith[0])}'
+                                 + (' (the collection and number are shown below).' if hadith[1] and hadith[0] != 'not found' else '.'))
+                    if hadith[1] and hadith[0] != 'not found':
+                        notes.append(re.sub(r'\s*\([0-9.]+\)', '', hadith[1].split(';')[0]))
+                if footnote:
+                    facts.append('The book\'s footnote gives its sources (shown below).')
+                    notes.append('حاشیہ: ' + footnote)
+                item['note'] = '\n'.join(notes)
+                found = bool(hadith and hadith[0] != 'not found')
+                what = 'a hadith' if found or footnote else 'other Arabic (a hadith, dua, Arabic saying or verse)'
+                item['category'] = 'Hadith (not an ayah)' if found or footnote else 'Other Arabic (not an ayah)'
+                item['help'] = ('Nothing was corrected. The Qur\'an check looks every Arabic passage up in the Qur\'an; '
+                                f'it found no ayah with these words, so they are kept exactly as printed as {what}: '
+                                'on the site they appear in «…», not as an ayah.'
+                                + (' It is also listed in the Hadith check report.' if hadith else '')
+                                + ('\n' + '\n'.join(facts) if facts else '')
+                                + '\nAccept: agreed, it is not an ayah. Reject: it is an ayah after all (tell Claude which).')
             else:
                 item['category'] = 'Kept as printed'
                 item['help'] = ('Nothing was corrected: you decided earlier to keep the book\'s wording '
