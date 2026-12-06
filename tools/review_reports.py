@@ -748,6 +748,20 @@ def parse_quran(path, volume, reports):
         item['help'] = help_text
         item['arabic'] = True
         item['status'] = status
+        if kind in ('ARABIC', 'KEPT'):
+            # nothing was changed: show the words once, not as a "correction" identical to them
+            item['readonly'] = True
+            item['note'] = ''            # the same words as the box below
+            if kind == 'ARABIC':
+                item['category'] = 'Other Arabic (not an ayah)'
+                item['help'] = ('Nothing was corrected. The Qur\'an check found no ayah with these words, so they are '
+                                'kept exactly as printed and marked as other Arabic (hadith, dua, Arabic saying or '
+                                'verse): on the site they appear in «…», not as an ayah. Accept: agreed, it is not an '
+                                'ayah. Reject: it is an ayah after all (tell Claude which).')
+            else:
+                item['category'] = 'Kept as printed'
+                item['help'] = ('Nothing was corrected: you decided earlier to keep the book\'s wording '
+                                '(quran-decisions.tsv). Listed so the decision can be seen.')
         items.append(item)
         i = end
     return items
@@ -953,6 +967,7 @@ select,button{font:inherit;border:1px solid var(--line);border-radius:6px;backgr
 .accept{background:var(--green);color:#fff;border-color:var(--green)}.reject{background:var(--red);color:#fff;border-color:var(--red)}.reset{margin-left:auto;font-weight:400}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px;height:calc(100vh - 122px);min-height:520px}.left{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}.itembar{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px 12px}.itemtitle{font-weight:700}.badge{border-radius:20px;padding:2px 9px;font-size:12px;background:#edf0ee;color:var(--muted)}.badge.accepted{background:var(--greenbg);color:var(--green)}.badge.rejected{background:var(--redbg);color:var(--red)}
 details{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 11px;max-height:38vh;overflow:auto;flex:none}
+[hidden]{display:none!important}
 .help{margin:6px 0;color:var(--muted);white-space:pre-wrap;direction:ltr;text-align:left}
 .alt{border-top:1px solid var(--line);padding:6px 0}.althead{direction:ltr;text-align:left;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}.althead b{color:var(--ink)}.althead button{padding:2px 9px;font-size:12px}.alt.chosen .althead b{color:var(--accent)}.alt.chosen{background:#f1f8f5}
 .ayah{direction:rtl;text-align:right;font:22px/2.1 "Scheherazade New","Geeza Pro","Noto Naskh Arabic",serif;margin:2px 4px}
@@ -979,8 +994,8 @@ details{background:var(--paper);border:1px solid var(--line);border-radius:8px;p
 <section class="left">
 <div class="itembar"><span id="itemtitle" class="itemtitle">No item</span><span id="badge" class="badge"></span></div>
 <details id="details" open><summary>Report details</summary><div id="help" class="help"></div><div id="note" class="note" dir="auto"></div><div id="alts"></div></details>
-<div class="panel"><h2><span id="originaltitle">Book’s words (as transcribed)</span> <span class="legend">removed <span style="background:var(--redbg)"></span></span></h2><div id="original" class="text" dir="auto"></div></div>
-<div class="panel editable"><h2><span><span id="correctedtitle">Correction — editable</span> · <span class="edithint">click in this box to edit: delete or change words, then press Accept</span></span> <span class="legend">added <span style="background:var(--greenbg)"></span></span></h2><div id="corrected" class="text" dir="auto" contenteditable="true" spellcheck="false"></div></div>
+<div class="panel"><h2><span id="originaltitle">Book’s words (as transcribed)</span> <span class="legend" id="removedlegend">removed <span style="background:var(--redbg)"></span></span></h2><div id="original" class="text" dir="auto"></div></div>
+<div class="panel editable" id="correctedpanel"><h2><span><span id="correctedtitle">Correction — editable</span> · <span class="edithint">click in this box to edit: delete or change words, then press Accept</span></span> <span class="legend">added <span style="background:var(--greenbg)"></span></span></h2><div id="corrected" class="text" dir="auto" contenteditable="true" spellcheck="false"></div></div>
 </section>
 <section class="pdfpanel"><div class="pdfhead"><strong id="pdftitle">PDF page</strong><a id="pdflink" target="_blank" rel="noopener">Open PDF</a></div><div class="pdfview" id="pdfview"><div class="empty">Select an item to view its page.</div></div></section>
 </main>
@@ -1051,6 +1066,8 @@ function render(){
  $('details').hidden=!item.note&&!item.help&&!(item.alternatives||[]).length;
  for(const id of ['original','corrected']){$(id).classList.toggle('arabic',!!item.arabic);$(id).dir=item.arabic?'rtl':'auto'}
  renderAlternatives(item);
+ $('correctedpanel').hidden=!!item.readonly;$('removedlegend').hidden=!!item.readonly;
+ $('originaltitle').textContent=item.readonly?'Book’s words (as transcribed) — unchanged':'Book’s words (as transcribed)';
  $('original').innerHTML=diffHtml(item.original,item.corrected,'old');
  $('corrected').innerHTML=diffHtml(item.original,item.corrected,'new');
  for(const id of ['original','corrected']){const pane=$(id),mark=pane.querySelector('mark');if(mark)requestAnimationFrame(()=>{pane.scrollTop+=mark.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/2})}
