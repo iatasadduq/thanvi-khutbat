@@ -1107,11 +1107,12 @@ function updateReports(){
  for(const option of $('report').options)option.disabled=!available.includes(option.value);
  if($('report').selectedOptions[0]?.disabled)$('report').value=['corrections','quran','hadith'].find(report=>available.includes(report));
 }
-async function loadItems(focusLine=null){
- showError('');allItems=await api('/api/items?volume='+$('volume').value+'&report='+$('report').value);applyFilter(focusLine);
+async function loadItems(focusLine=null,fallback=0){
+ showError('');allItems=await api('/api/items?volume='+$('volume').value+'&report='+$('report').value);applyFilter(focusLine,fallback);
 }
-function applyFilter(focusLine=null){
- const filter=$('filter').value;items=allItems.filter(item=>filter==='all'||item.status===filter);position=0;
+function applyFilter(focusLine=null,fallback=0){
+ const filter=$('filter').value;items=allItems.filter(item=>filter==='all'||item.status===filter);
+ position=Math.max(0,Math.min(fallback,items.length-1));
  if(focusLine!==null){const found=items.findIndex(item=>item.line===focusLine);if(found>=0)position=found}
  render();
 }
@@ -1162,7 +1163,9 @@ async function save(status){
  const item=items[position];
  try{
   await api('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({volume:item.volume,report:item.report,line:item.line,status,corrected:editedText(),ref:chosenRef})});
-  dirty=false;await loadItems(item.line);
+  // go on to the entry after this one (the saved entry may leave a filtered view, e.g. "unreviewed")
+  const next=items[position+1],at=position;
+  dirty=false;await loadItems(next?next.line:item.line,next?at:items.length-1);
  }catch(error){
   showError(error.message);for(const id of ['accept','reject'])$(id).disabled=false;
   $('prev').disabled=position===0;$('next').disabled=position===items.length-1;
